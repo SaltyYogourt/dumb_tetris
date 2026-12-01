@@ -1,6 +1,7 @@
 #include <SDL3/SDL_log.h> 
 #include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_stdinc.h>
+#include "config.h"
 #define BUF_SIZE 512
 
 char *trim(char *src){
@@ -29,11 +30,32 @@ int read_config(){
         return 1;
     }
 
-    char *newline;
     //char buf[BUF_SIZE];
 
+    ConfigHeader headers[8];
+    int header_ptr = -1;
+    int header_kv_ptr = 0;
     while(1){
-        newline = SDL_strchr(config_file, '\n');
+        
+        if(*trim(config_file) == '['){
+#define CUR_HEADER headers[header_ptr]
+            char *header_start = config_file;
+            char *header_end = SDL_strchr(config_file, ']');
+            if(!header_end){
+                //TODO: ERROR HANDLE HERE
+                return 1;
+            }
+            config_file = header_end+1;
+            header_start = trim(header_start);
+            header_ptr++;
+            header_start++;
+            *header_end = 0;
+            //SDL_Log("header: %s", header_start);
+            CUR_HEADER.header_name = SDL_strdup(header_start);
+            header_kv_ptr = 0;
+        }
+
+        char *newline = SDL_strchr(config_file, '\n');
         if(newline){
             *newline = 0; 
         }
@@ -60,15 +82,23 @@ int read_config(){
             val++;
             val = trim(val);
             key = trim(key);
-            SDL_Log("key: %s, val: %s", key,val);
+            //SDL_Log("key: %s, val: %s", key,val);
+
+            CUR_HEADER.kv_pairs[header_kv_ptr].key = SDL_strdup(key);
+            CUR_HEADER.kv_pairs[header_kv_ptr].val = SDL_strdup(val);
+            header_kv_ptr++;
         }
+        if(!newline || *(newline+1) == 0) break;
         config_file = newline+1;
         //handling files with no EOF. because I guess we should support bad text editors that have no terminating newline at EOF...
-        if(!newline || *(newline+1) == 0) break;
     }
+
+    ConfigHeader *testone = &headers[0];
+    ConfigHeader *testtwo = &headers[1];
+    SDL_Log("==HEADER TEST==\n%s: %s | %s: %s", testone->kv_pairs->key, testone->kv_pairs->val, testtwo->kv_pairs->key, testtwo->kv_pairs->val);
     return 0;
 }
 
 int main(){
-    read_config();
+    SDL_Log("%d", read_config());
 }
